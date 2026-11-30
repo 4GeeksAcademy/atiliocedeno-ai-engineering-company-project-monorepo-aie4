@@ -6,6 +6,15 @@ const swc = require('next/dist/build/swc');
 const { JSDOM } = require('jsdom');
 
 const baseDom = new JSDOM('<html><body><div id="root"></div></body></html>', { url: 'http://localhost' });
+// JSDOM exposes HTMLDialogElement without the native modal methods.
+baseDom.window.HTMLDialogElement.prototype.showModal = function () {
+  this.open = true;
+};
+baseDom.window.HTMLDialogElement.prototype.close = function () {
+  if (!this.open) return;
+  this.open = false;
+  this.dispatchEvent(new baseDom.window.Event('close'));
+};
 Object.assign(global, {
   window: baseDom.window,
   document: baseDom.window.document,
@@ -208,7 +217,7 @@ test('incident directory follows 94 to 28 to 0 to 94 and clears filters', async 
   change(dom, '#incident-filter-branch', 'austin_north');
   await wait(dom);
   assert.equal(dom.window.document.querySelectorAll('.incident-table tbody tr').length, 0);
-  assert.match(dom.window.document.querySelector('[role="status"]').textContent, /No incidents match/i);
+  assert.match(dom.window.document.querySelector('.incident-directory [role="status"]').textContent, /No incidents match/i);
 
   act(() => dom.window.document.querySelector('.incident-directory .incident-clear').click());
   await wait(dom);
@@ -290,6 +299,10 @@ test('an older response cannot replace the latest filter selection', async () =>
   await act(async () => root.unmount());
 });
 
+function openIncidentForm(dom) {
+  act(() => dom.window.document.querySelector('#incident-create').click());
+}
+
 function fillIncident(dom) {
   change(dom, '#incident-create-title', 'Synthetic equipment issue');
   change(dom, '#incident-create-description', 'Device needs review');
@@ -303,12 +316,40 @@ function submitIncident(dom) {
   );
 }
 
+test('registration opens from above the directory and keeps the draft when dismissed', async () => {
+  const { dom, root } = await mount('es', async () => ({ ok: true, status: 200, json: async () => [] }));
+  const { document, Event, Node } = dom.window;
+  const opener = document.querySelector('#incident-create');
+  const directory = document.querySelector('.incident-directory');
+  const dialog = document.getElementById(opener.getAttribute('aria-controls'));
+  const title = document.querySelector('#incident-create-title');
+  assert.match(opener.textContent, /Agregar incidencia/);
+  assert.ok(opener.compareDocumentPosition(directory) & Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.equal(dialog.open, false);
+
+  openIncidentForm(dom);
+  assert.equal(dialog.open, true);
+  assert.equal(document.activeElement, title);
+  fillIncident(dom);
+  act(() => dialog.dispatchEvent(new Event('cancel', { cancelable: true })));
+  assert.equal(dialog.open, false);
+  assert.equal(document.activeElement, opener);
+
+  dom.window.history.replaceState(null, '', '#incident-create');
+  act(() => dom.window.dispatchEvent(new Event('hashchange')));
+  assert.equal(dialog.open, true);
+  assert.equal(title.value, 'Synthetic equipment issue');
+  dom.window.history.replaceState(null, '', '/');
+  await act(async () => root.unmount());
+});
+
 test('missing branch prevents POST and focuses the accessible error', async () => {
   let posts = 0;
   const { dom, root } = await mount('es', async (_url, options = {}) => {
     if (options.method === 'POST') posts += 1;
     return { ok: true, status: 200, json: async () => [] };
   });
+  openIncidentForm(dom);
   fillIncident(dom);
   await act(async () => submitIncident(dom));
   const branch = dom.window.document.querySelector('#incident-create-branch');
@@ -338,6 +379,7 @@ test('uncertain creation retains input and requires checking before resubmission
   });
   change(dom, '#incident-filter-status', 'open');
   await wait(dom);
+  openIncidentForm(dom);
   fillIncident(dom);
   change(dom, '#incident-create-branch', 'central');
   await act(async () => submitIncident(dom));
@@ -348,17 +390,25 @@ test('uncertain creation retains input and requires checking before resubmission
   assert.equal(posts, 1);
   await act(async () => dom.window.document.querySelector('.incident-create-error button').click());
   assert.equal(posts, 1);
+  const dialog = dom.window.document.querySelector('dialog');
+  assert.equal(dialog.open, false);
+  openIncidentForm(dom);
+  assert.equal(dom.window.document.querySelector('#incident-create-title').value, 'Synthetic equipment issue');
   await act(async () => dom.window.document.querySelector('.incident-create-error button').click());
   await act(async () => { submitIncident(dom); submitIncident(dom); });
   assert.equal(posts, 2);
   assert.equal(dom.window.document.querySelector('.incident-create-form button').disabled, true);
   assert.match(dom.window.document.querySelector('.incident-create-form button').textContent, /Guardando/);
+  act(() => dialog.dispatchEvent(new dom.window.Event('cancel', { cancelable: true })));
+  assert.equal(dialog.open, true);
   failList = true;
   await act(async () => resolveSave({ ok: true, status: 201, json: async () => incident(95) }));
   await wait(dom);
   assert.equal(dom.window.document.querySelector('#incident-create-title').value, '');
   assert.equal(dom.window.document.querySelector('#incident-create-description').value, '');
   assert.match(dom.window.document.querySelector('.incident-create-success').textContent, /Incidencia registrada/);
+  assert.equal(dialog.open, false);
+  assert.equal(dom.window.document.activeElement.id, 'incident-create');
   assert.ok(dom.window.document.querySelector('.incident-feedback-error'));
   assert.match(urls.at(-1), /status=open/);
   assert.equal(dom.window.document.querySelector('#incident-filter-status').value, 'open');
@@ -369,6 +419,7 @@ test('field errors from server are associated with the selected field', async ()
   const { dom, root } = await mount('en', async (_url, options = {}) => options.method === 'POST'
     ? { ok: false, status: 400, json: async () => ({ detail: { field: 'branch', message: 'Select a valid branch.' } }) }
     : { ok: true, status: 200, json: async () => [] });
+  openIncidentForm(dom);
   fillIncident(dom);
   change(dom, '#incident-create-branch', 'central');
   await act(async () => submitIncident(dom));
@@ -392,6 +443,7 @@ test('successful creation refreshes the directory while retaining filters', asyn
   });
   change(dom, '#incident-filter-status', 'open');
   await wait(dom);
+  openIncidentForm(dom);
   fillIncident(dom);
   change(dom, '#incident-create-branch', 'central');
   await act(async () => submitIncident(dom));
@@ -496,7 +548,9 @@ test('summary error retries independently while directory and form remain usable
   const panel = dom.window.document.querySelector('.incident-summary');
   assert.match(panel.querySelector('[role="alert"]').textContent, /couldn’t load the incident summary/i);
   assert.ok(dom.window.document.querySelector('.incident-directory'));
-  assert.ok(dom.window.document.querySelector('.incident-create-form'));
+  openIncidentForm(dom);
+  assert.equal(dom.window.document.querySelector('dialog').open, true);
+  act(() => dom.window.document.querySelector('dialog .panel-heading button').click());
 
   act(() => panel.querySelector('button').click());
   await wait(dom);

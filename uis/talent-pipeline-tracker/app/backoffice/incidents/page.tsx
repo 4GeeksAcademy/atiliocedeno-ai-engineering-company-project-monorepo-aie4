@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { useLanguage } from "../../components/language-context";
 import "../backoffice.css";
 
@@ -615,6 +615,27 @@ function IncidentCreateForm({ token, onCreated }: { token: string; onCreated: ()
   const [message, setMessage] = useState<"success" | "error" | "uncertain" | "checked" | null>(null);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
+
+  const openRegistration = useCallback(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || dialog.open) return;
+    setMessage((current) => current === "success" ? null : current);
+    dialog.showModal();
+    titleRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    function openFromAnchor() {
+      if (window.location.hash === "#incident-create") openRegistration();
+    }
+    openFromAnchor();
+    window.addEventListener("hashchange", openFromAnchor);
+    return () => window.removeEventListener("hashchange", openFromAnchor);
+  }, [openRegistration]);
+
   useEffect(() => {
     if (saving) return;
     const firstInvalid = (Object.keys(EMPTY_INCIDENT) as IncidentField[]).find((field) => errors[field]);
@@ -636,6 +657,10 @@ function IncidentCreateForm({ token, onCreated }: { token: string; onCreated: ()
     setValues((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
     setMessage(current => current === "uncertain" || current === "checked" ? current : null);
+  }
+
+  function closeRegistration() {
+    if (!savingRef.current) dialogRef.current?.close();
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -690,6 +715,7 @@ function IncidentCreateForm({ token, onCreated }: { token: string; onCreated: ()
       }
       setValues(EMPTY_INCIDENT);
       setMessage("success");
+      dialogRef.current?.close();
       onCreated();
     } catch {
       setMessage("uncertain");
@@ -707,40 +733,50 @@ function IncidentCreateForm({ token, onCreated }: { token: string; onCreated: ()
   });
   const error = (field: IncidentField) => errors[field] && <span id={`incident-error-${field}`} className="incident-field-error" role="alert">{errors[field]}</span>;
 
-  return <section className="panel incident-panel incident-create" id="incident-create" aria-labelledby="incident-create-heading">
-    <div className="panel-heading"><h2 id="incident-create-heading">{isEn ? "Register an incident" : "Registrar una incidencia"}</h2></div>
-    {message === "success" && <p className="incident-create-success" role="status">{isEn ? "Incident registered." : "Incidencia registrada."}</p>}
-    {message === "error" && <p className="incident-create-error" role="alert">{isEn ? "Unable to save the incident. Please try again." : "No se pudo guardar la incidencia. Inténtalo de nuevo."}</p>}
-    {(message === "uncertain" || message === "checked") && <div className="incident-create-error" role="alert">
-      <p>{isEn ? "HealthCore could not confirm the registration. Check the incident list before sending this form again." : "HealthCore no pudo confirmar el alta. Revisa el listado de incidencias antes de volver a enviar el formulario."}</p>
-      {message === "uncertain" ? <button type="button" className="button-secondary" onClick={() => { onCreated(); setMessage("checked"); }}>
-        {isEn ? "Refresh the incident list" : "Actualizar el listado"}
-      </button> : <button type="button" className="button-secondary" onClick={() => setMessage(null)}>
-        {isEn ? "Enable sending after checking" : "Habilitar el envío tras revisar"}
-      </button>}
-    </div>}
-    <form className="incident-create-form" onSubmit={(event) => void save(event)} noValidate>
-      <fieldset disabled={saving}>
-        <p id="incident-privacy" className="privacy-note">{isEn ? "Do not enter identifying patient information in the title or description." : "No introduzcas datos identificativos de pacientes en el título ni en la descripción."}</p>
-        <label htmlFor="incident-create-title">{labels.title}</label>
-        <input {...fieldProps("title")} maxLength={120} />
-        {error("title")}
-        <label htmlFor="incident-create-description">{labels.description}</label>
-        <textarea {...fieldProps("description")} rows={4} />
-        {error("description")}
-        <label htmlFor="incident-create-category">{labels.category}</label>
-        <select {...fieldProps("category")}><option value="">{isEn ? "Select a category" : "Selecciona una categoría"}</option>{INCIDENT_CATEGORIES.map((value) => <option key={value} value={value}>{incidentLabel(value, language)}</option>)}</select>
-        {error("category")}
-        <label htmlFor="incident-create-origin">{labels.origin}</label>
-        <select {...fieldProps("origin")}><option value="">{isEn ? "Select an origin" : "Selecciona un origen"}</option>{INCIDENT_ORIGINS.map((value) => <option key={value} value={value}>{incidentLabel(value, language)}</option>)}</select>
-        {error("origin")}
-        <label htmlFor="incident-create-branch">{labels.branch}</label>
-        <select {...fieldProps("branch")} className={values.origin === "branch" ? "incident-branch-highlight" : undefined}><option value="">{isEn ? "Select a clinic" : "Selecciona una sede"}</option>{INCIDENT_BRANCHES.map((value) => <option key={value} value={value}>{incidentLabel(value, language)}</option>)}</select>
-        {error("branch")}
-      </fieldset>
-      <button type="submit" className="button-primary" disabled={saving || message === "uncertain" || message === "checked"}>{saving ? (isEn ? "Saving…" : "Guardando…") : (isEn ? "Save incident" : "Guardar incidencia")}</button>
-    </form>
-  </section>;
+  return <div>
+    <button id="incident-create" ref={triggerRef} type="button" className="button-primary" aria-haspopup="dialog" aria-controls="incident-create-dialog" onClick={openRegistration}>
+      {isEn ? "Add incident" : "Agregar incidencia"}
+    </button>
+    <p className="incident-create-success" role="status">{message === "success" && (isEn ? "Incident registered." : "Incidencia registrada.")}</p>
+    <dialog id="incident-create-dialog" ref={dialogRef} className="panel incident-create-dialog" aria-labelledby="incident-create-heading"
+      onCancel={(event) => { event.preventDefault(); closeRegistration(); }}
+      onClose={() => triggerRef.current?.focus()}>
+      <div className="panel-heading">
+        <h2 id="incident-create-heading">{isEn ? "Register an incident" : "Registrar una incidencia"}</h2>
+        <button type="button" className="button-secondary" onClick={closeRegistration} disabled={saving}>{isEn ? "Close" : "Cerrar"}</button>
+      </div>
+      {message === "error" && <p className="incident-create-error" role="alert">{isEn ? "Unable to save the incident. Please try again." : "No se pudo guardar la incidencia. Inténtalo de nuevo."}</p>}
+      {(message === "uncertain" || message === "checked") && <div className="incident-create-error" role="alert">
+        <p>{isEn ? "HealthCore could not confirm the registration. Check the incident list before sending this form again." : "HealthCore no pudo confirmar el alta. Revisa el listado de incidencias antes de volver a enviar el formulario."}</p>
+        {message === "uncertain" ? <button type="button" className="button-secondary" onClick={() => { onCreated(); setMessage("checked"); closeRegistration(); }}>
+          {isEn ? "Refresh the incident list" : "Actualizar el listado"}
+        </button> : <button type="button" className="button-secondary" onClick={() => setMessage(null)}>
+          {isEn ? "Enable sending after checking" : "Habilitar el envío tras revisar"}
+        </button>}
+      </div>}
+      <form className="incident-create-form" onSubmit={(event) => void save(event)} noValidate>
+        <fieldset disabled={saving}>
+          <p id="incident-privacy" className="privacy-note">{isEn ? "Do not enter identifying patient information in the title or description." : "No introduzcas datos identificativos de pacientes en el título ni en la descripción."}</p>
+          <label htmlFor="incident-create-title">{labels.title}</label>
+          <input ref={titleRef} {...fieldProps("title")} maxLength={120} />
+          {error("title")}
+          <label htmlFor="incident-create-description">{labels.description}</label>
+          <textarea {...fieldProps("description")} rows={4} />
+          {error("description")}
+          <label htmlFor="incident-create-category">{labels.category}</label>
+          <select {...fieldProps("category")}><option value="">{isEn ? "Select a category" : "Selecciona una categoría"}</option>{INCIDENT_CATEGORIES.map((value) => <option key={value} value={value}>{incidentLabel(value, language)}</option>)}</select>
+          {error("category")}
+          <label htmlFor="incident-create-origin">{labels.origin}</label>
+          <select {...fieldProps("origin")}><option value="">{isEn ? "Select an origin" : "Selecciona un origen"}</option>{INCIDENT_ORIGINS.map((value) => <option key={value} value={value}>{incidentLabel(value, language)}</option>)}</select>
+          {error("origin")}
+          <label htmlFor="incident-create-branch">{labels.branch}</label>
+          <select {...fieldProps("branch")} className={values.origin === "branch" ? "incident-branch-highlight" : undefined}><option value="">{isEn ? "Select a clinic" : "Selecciona una sede"}</option>{INCIDENT_BRANCHES.map((value) => <option key={value} value={value}>{incidentLabel(value, language)}</option>)}</select>
+          {error("branch")}
+        </fieldset>
+        <button type="submit" className="button-primary" disabled={saving || message === "uncertain" || message === "checked"}>{saving ? (isEn ? "Saving…" : "Guardando…") : (isEn ? "Save incident" : "Guardar incidencia")}</button>
+      </form>
+    </dialog>
+  </div>;
 }
 
 const ERROR_MESSAGES: Record<string, { en: string; es: string }> = {
@@ -910,11 +946,14 @@ export default function IncidentAnalysis() {
   }
 
     return <main className="backoffice-shell"><div className="content-wrap">
+      <header className="welcome">
+        <h1>{isEn ? "Incidents" : "Incidencias"}</h1>
+        <IncidentCreateForm token={token} onCreated={() => setRefreshKey((value) => value + 1)} />
+      </header>
       <IncidentSummary token={token} refreshKey={refreshKey} />
       <IncidentDirectory token={token} isEn={isEn} refreshKey={refreshKey} onStatusUpdated={() => setRefreshKey((value) => value + 1)} />
-      <IncidentCreateForm token={token} onCreated={() => setRefreshKey((value) => value + 1)} />
           <section className="panel incident-panel" id="incident-analysis" aria-labelledby="incident-title">
-            <div className="panel-heading"><div><p className="eyebrow">{isEn ? "Clinical operations" : "Operaciones clínicas"}</p><h1 id="incident-title">{isEn ? "Incident analysis" : "Análisis de incidentes"}</h1></div><span className="panel-status">{isEn ? "Transient processing" : "Procesamiento temporal"}</span></div>
+            <div className="panel-heading"><div><p className="eyebrow">{isEn ? "Clinical operations" : "Operaciones clínicas"}</p><h2 id="incident-title">{isEn ? "Incident analysis" : "Análisis de incidentes"}</h2></div><span className="panel-status">{isEn ? "Transient processing" : "Procesamiento temporal"}</span></div>
             <p className="incident-intro">{isEn ? "Upload a de-identified incident CSV to validate rows and review aggregate trends. Required columns: incident_id, date, clinic_id, country, category, description, status, patient_id, satisfaction_score." : "Carga un CSV de incidentes sin datos identificables para validar filas y revisar tendencias agregadas. Columnas requeridas: incident_id, date, clinic_id, country, category, description, status, patient_id, satisfaction_score."}</p>
             <form className="incident-form" onSubmit={(event) => void submit(event)} aria-busy={busy}>
               <label htmlFor="incident-file">{isEn ? "De-identified CSV file" : "Archivo CSV sin datos identificables"}</label>

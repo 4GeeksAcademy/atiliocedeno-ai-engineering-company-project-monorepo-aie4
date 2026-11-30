@@ -1,5 +1,11 @@
 # Progress
 
+## Incident registration modal (2026-11-30)
+
+- The Incidents page opens the bilingual registration form from an Add incident button above the summary and list. The sidebar links to the Incidents view, and existing `#incident-create` links open the dialog directly.
+- A confirmed save closes the dialog, announces success, refreshes the global summary, and reloads the list with its current filters. Closing keeps the draft when an uncertain save needs to be checked against the list.
+- The root `.gitignore` excludes Python `__pycache__/` directories, including under `packages/`.
+- Validation passed for 51 portal, 148 API, 2 public website, and 6 Backoffice tests. Both Next.js builds and TypeScript checks passed. Desktop and mobile Chromium checks covered keyboard dismissal, draft retention, the legacy link, and a confirmed save through the production portal and a temporary TinyDB.
 
 ## Unified Python setup with uv (2026-11-23)
 
