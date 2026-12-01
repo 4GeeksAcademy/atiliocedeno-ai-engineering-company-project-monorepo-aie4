@@ -1,5 +1,13 @@
 # Progress
 
+## Test suite replacement — 2026-12-01
+
+- Added `TESTING.md` before replacing tests, captured the pre-removal baseline, and removed the 13 legacy automated modules listed there. Preserved the FastAPI shared `conftest.py` and the manual `src/index_test.ts` demo.
+- Added root Jest scripts/configuration and new TypeScript tests for `src/utils/{collections,search,transformations,validations}.ts` and Tracker `app/auth/session.ts`. `npm test -- --runInBand --coverage` passes **23/23**; measured statement coverage is **95.37% overall** (utilities **95.75%**, session **94.2%**). Jest 30.5.2 with ts-jest 29.4.15 is validated in this workspace.
+- Added isolated FastAPI TestClient fixtures and new auth/account/security, supplier API/model, and incident API suites. The final coverage run passed **67 tests** (3 framework/deprecation warnings); measured line coverage is auth **91%**, users **75%**, profiles **99%**, suppliers **100%**, and incidents **91%**, meeting the documented per-module targets. The blank multipart filename is treated as a missing file by Starlette and returns 422, so the upload test documents the framework boundary rather than expecting route-level 415.
+- Coverage was measured using pytest-cov installed only in the local Python environment. It is **not declared** in the backend dev dependency manifest; no tracked `uv.lock` was found and `uv` remains unavailable, so a reproducible `uv --locked` coverage command is still pending.
+- Website/Tracker UI tests and legacy analysis/seed/transform checks were not recreated. Their removal is an explicit reduction in automated coverage recorded in `TESTING.md`; the new tests are not a complete replacement for those UI/data-processing contracts. Existing unrelated package/lock changes were preserved; no production code or commit was made.
+
 ## Unified Python setup with uv (2026-11-23)
 
 - The backend now declares API and test dependencies in pyproject.toml and uses uv.lock for installation. The lock includes the bcrypt backend used by administrator setup, and the setup guide uses the same environment for the API, seeds and tests.
