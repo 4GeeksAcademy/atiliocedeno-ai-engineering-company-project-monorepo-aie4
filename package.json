@@ -7,6 +7,13 @@
     "start": "npm --prefix uis/talent-pipeline-tracker run start",
     "serve:website": "npm --prefix uis/website run dev -- --port 4173",
     "start:website": "npm --prefix uis/website run start -- --port 4173",
-    "serve:admin": "npm --prefix uis/talent-pipeline-tracker run dev"
+    "serve:admin": "npm --prefix uis/talent-pipeline-tracker run dev",
+    "test": "jest",
+    "test:coverage": "jest --coverage"
+  },
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "jest": "^30.5.2",
+    "ts-jest": "^29.4.15"
   }
 }

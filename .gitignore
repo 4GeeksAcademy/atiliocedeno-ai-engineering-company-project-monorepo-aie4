@@ -8,3 +8,4 @@ dist/
 .next/
 node_modules/
 *.tsbuildinfo
+__pycache__/
