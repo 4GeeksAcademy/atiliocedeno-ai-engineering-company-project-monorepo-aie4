@@ -4,6 +4,7 @@ import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.db.supabase import create_db_and_tables
 
 from app.api.routes import auth, incidents, profiles, suppliers, users
 from app.services.user_service import UserService
