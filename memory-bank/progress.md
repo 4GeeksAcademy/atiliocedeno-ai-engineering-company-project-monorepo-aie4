@@ -1,5 +1,12 @@
 # Progress
 
+## Backend milestone — medical supply inventory (2026-12-11)
+
+- Implemented the six authenticated inventory endpoints, SQLModel tables, Pydantic contracts, PostgreSQL aggregation and locking, and the reproducible inventory seed. The HealthCore briefing defines `MedicalSupply`, `SupplyDelivery`, and `SupplyConsumption` and tracks clinics at the movement level.
+- Locked SQLModel and psycopg2-binary in the existing uv project. Verified **138 backend tests** against PostgreSQL 17.7 in an isolated local instance, including concurrent withdrawals, foreign keys, aggregation query counts, seed idempotence, and existing TinyDB authentication. The suite reports the existing TestClient deprecation warning.
+- The seed CLI added 6 supplies, 4 deliveries, and 3 consumptions on its first run and zero rows on its second run. Swagger listed exactly the six inventory routes. A separate read-only `SELECT 1` reached hosted Supabase from the Codespace. The inventory write and seed checks used isolated local data.
+- Integrated the upstream Supabase connection and locked dependencies from `6149ed9`. The API lifespan and standalone seed use `create_db_and_tables` and a cached PostgreSQL engine. `get_session` and `get_db` expose the same request-scoped dependency.
+
 ## Unified Python setup with uv (2026-11-23)
 
 - The backend now declares API and test dependencies in pyproject.toml and uses uv.lock for installation. The lock includes the bcrypt backend used by administrator setup, and the setup guide uses the same environment for the API, seeds and tests.
