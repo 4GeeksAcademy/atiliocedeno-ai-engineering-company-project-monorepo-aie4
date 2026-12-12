@@ -1,6 +1,6 @@
 # HealthCore API y portal
 
-Este servicio es el backend propio de HealthCore: FastAPI, autenticación JWT y persistencia local con TinyDB. El portal web está en `uis/talent-pipeline-tracker` y también contiene el Talent Tracker, que consume una API externa. **La API externa y la API de HealthCore son distintas; configura sus URLs por separado.**
+Este servicio es el backend propio de HealthCore. Usa FastAPI, autenticación JWT con TinyDB e inventario en PostgreSQL mediante SQLModel. El portal web está en `uis/talent-pipeline-tracker` y también contiene el Talent Tracker, que consume una API externa. **La API externa y la API de HealthCore son distintas; configura sus URLs por separado.**
 
 ## Requisitos
 
@@ -156,6 +156,78 @@ Los esquemas y ejemplos completos están disponibles en `/docs` mientras la API 
 - `POST /api/incidents`: registra una incidencia autenticada con `title`, `description`, `category`, `origin` y `branch`; devuelve el ticket creado con estado `open`. Los errores de campo responden 400. La sede es obligatoria incluso para incidencias internas; usa `central` cuando no corresponda otra sede. No incluyas datos identificativos de pacientes.
 - `PATCH /api/incidents/{id}/status` acepta únicamente `{ "status": "<nuevo_estado>" }`. Permite `open` → `in_progress` o `discarded`, y `in_progress` → `resolved` o `discarded`; `resolved` y `discarded` son finales. Las transiciones inválidas responden 400 con el campo `status`, los tickets inexistentes 404 y las válidas actualizan `updated_at` en UTC sin alterar otros campos.
 
+## Inventario de suministros médicos
+
+TinyDB sigue autenticando las cuentas del portal. PostgreSQL almacena los suministros médicos, las entregas y los consumos, y aplica las claves foráneas hacia el suministro. FastAPI usa una sesión SQLModel por petición y crea las tablas de inventario en su ciclo de inicio. El alcance de este hito es el stock por suministro. Cada movimiento registra la clínica (1–12), y cada suministro registra el país (`US` o `UK`). [Briefing oficial de HealthCore](https://github.com/4GeeksAcademy/ai-engineering-syllabus/blob/main/content/contexts/05-backend-development/healthcore-BRIEFING.es.md)
+
+Configura `DATABASE_URL` con la URI PostgreSQL del entorno de desarrollo de Supabase. Para Supabase, el hito utiliza la URI del **Transaction pooler**; conserva los parámetros de conexión indicados por el proveedor. Las rutas de cuentas y la disponibilidad básica de FastAPI siguen operativas cuando esa variable falta. Las peticiones autenticadas de inventario reciben `503` hasta configurar la conexión.
+
+Ejecuta estos comandos desde `services/healthcore-api/` para instalar las dependencias e iniciar la API.
+
+```bash
+uv sync --locked
+uv run --locked uvicorn app.main:app --reload
+```
+
+Abre `http://127.0.0.1:8000/docs`, inicia sesión con una cuenta existente en `POST /auth/login` y usa **Authorize** con el valor de `access_token`. Las seis rutas de inventario requieren el JWT de HealthCore.
+
+| Método y ruta | Resultado |
+| --- | --- |
+| `GET /inventory/products` | Catálogo de suministros con stock calculado. |
+| `POST /inventory/products` | Alta de suministro con stock cero (`201`). |
+| `GET /inventory/products/{id}` | Un suministro con su stock actual. |
+| `POST /inventory/orders/inbound` | Registro de una entrega de proveedor (`201`). |
+| `POST /inventory/orders/outbound` | Registro de un consumo clínico o descarte por caducidad (`201`). |
+| `GET /inventory/orders` | Entregas y consumos en orden descendente de fecha, con `type`, `user_uuid` y los datos del suministro. |
+
+El stock se calcula como entregas menos consumos. Al registrar un movimiento, PostgreSQL bloquea el suministro durante la transacción. El servidor comprueba el stock después de adquirir el bloqueo y rechaza con `400` las salidas insuficientes. Los IDs de suministro inexistentes devuelven `404` y los SKU repetidos, `409`. Los schemas de entrada validan las cantidades y rechazan campos como `current_stock` y `user_uuid`. La API deriva el UUID del ID y la fecha de creación de la cuenta autenticada de TinyDB, de modo que conserva la identidad si cambia el correo y distingue una cuenta nueva que reutiliza el mismo ID.
+
+### Ejemplos para Swagger
+
+Usa este cuerpo en `POST /inventory/products` para crear un suministro.
+
+```json
+{
+  "name": "Guantes de nitrilo para demostración",
+  "sku": "HCR-PPE-DEMO",
+  "category": "ppe",
+  "unit": "box",
+  "country": "US"
+}
+```
+
+Usa en ambos movimientos el `id` devuelto al crear el suministro. Registra la entrega en `POST /inventory/orders/inbound`.
+
+```json
+{"supply_id": 1, "quantity": 100, "clinic_id": 1, "vendor_name": "Proveedor de demostración"}
+```
+
+Registra el consumo en `POST /inventory/orders/outbound`.
+
+```json
+{"supply_id": 1, "quantity": 30, "clinic_id": 1, "consumption_type": "clinical_use"}
+```
+
+`GET /inventory/products/1` muestra un stock de 70 para ese suministro. Si intentas un consumo de 80, la API devuelve `400` y el stock sigue en 70.
+
+### Datos semilla y pruebas
+
+Ejecuta el seed desde el módulo backend con el ID de una cuenta activa de TinyDB.
+
+```bash
+uv run --locked python -m scripts.seed_inventory --user-id 1
+```
+
+El seed incorpora seis suministros, cuatro entregas y tres consumos, incluidos eventos de consumo clínico y caducidad. Repetir el comando conserva los registros existentes y añade solo los datos de demostración faltantes. En un catálogo nuevo, los stocks netos de `HCR-PPE-001`, `HCR-PPE-002` y `HCR-DIAG-002` son 120, 75 y 40. Los otros tres suministros empiezan en cero.
+
+Configura `HEALTHCORE_TEST_DATABASE_URL` con una URI PostgreSQL de pruebas desechable para incluir los casos de integración.
+
+```bash
+uv run --locked pytest -q
+```
+
+Las pruebas usan TinyDB temporal y crean esquemas PostgreSQL separados para las pruebas de inventario. Si falta la URI de pruebas, se omiten los casos que requieren PostgreSQL.
+
 ## Incident Analysis: ejecución local
 
 El briefing suministrado por el usuario define nueve columnas exactas: `incident_id,date,clinic_id,country,category,description,status,patient_id,satisfaction_score`. Se utiliza la tabla de aceptación de **100** filas; la introducción menciona 1.000, pero no corresponde al dataset de aceptación. El archivo de briefing no estaba en este checkout; su contenido fue proporcionado directamente durante la implementación.
@@ -225,7 +297,7 @@ La detección de duplicados conserva hashes de IDs en memoria O(n); no se promet
 - `app/api/routes/`: rutas y adaptación HTTP.
 - `app/api/deps.py`: dependencias de autenticación y autorización.
 - `app/core/`: seguridad y configuración transversal.
-- `app/db/`, `app/repositories/`: inicialización y acceso a TinyDB.
+- `app/db/`, `app/repositories/`: inicialización y acceso a TinyDB y PostgreSQL.
 - `app/models/`, `app/schemas/`: entidades y contratos de entrada/salida.
 - `app/services/`: lógica de negocio.
 - `scripts/manage_admin.py`: utilidad interactiva de administración inicial.

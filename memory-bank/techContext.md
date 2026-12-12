@@ -161,3 +161,9 @@ The seeder is required to load exactly the 15 suppliers in the official briefing
 ## Current frontend boundaries
 
 Two independently built Next.js applications share the monorepo. The bilingual patient landing and demonstration care form live in `uis/website`. The staff portal in `uis/talent-pipeline-tracker` owns authentication, accounts, talents, suppliers, domain lab and the dedicated incident analysis route. FastAPI checks the staff session and governs its own resources. Tracker operations retain the external Tracker API.
+
+## Medical supply inventory
+
+The existing FastAPI application uses TinyDB for account authentication and PostgreSQL for the inventory's `MedicalSupply`, `SupplyDelivery`, and `SupplyConsumption` records. The engine is configured through `DATABASE_URL`; FastAPI initializes the inventory tables on startup and injects one SQLModel session per request. Without that connection, the existing routes remain available and authenticated inventory calls return 503.
+
+All six `/inventory` endpoints use the existing bearer-token dependency. Movement records contain a UUIDv5 derived from the persisted TinyDB account ID and creation time. PostgreSQL stores foreign keys to supplies and no foreign key or user table for authentication. Stock is calculated per supply with separate aggregates for deliveries and consumptions. Clinic IDs are attributed to movements. Writes lock the supply row until commit and check available stock using PostgreSQL read-committed isolation.
