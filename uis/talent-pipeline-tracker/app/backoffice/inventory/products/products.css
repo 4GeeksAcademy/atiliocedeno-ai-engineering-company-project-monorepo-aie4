@@ -1,0 +1,36 @@
+.inventory-products-shell .inventory-products-heading { align-items:flex-end; }
+.inventory-products-shell .inventory-products-count { flex:0 0 auto; padding:9px 13px; border:1px solid #dbeafe; border-radius:999px; color:#1d4ed8; background:#eff6ff; font-size:12px; font-weight:700; }
+.inventory-products-shell .inventory-products-panel { min-width:0; padding:24px; }
+.inventory-products-shell .inventory-products-panel .panel-heading { align-items:center; margin-bottom:20px; }
+.inventory-products-shell .inventory-products-panel .panel-heading h2 { color:#17243b; font-size:clamp(19px,2vw,24px); }
+.inventory-products-shell .inventory-feedback { display:flex; align-items:center; gap:12px; min-height:74px; padding:18px; margin:0; border:1px dashed #cbd5e1; border-radius:12px; color:#64748b; background:#fbfdff; line-height:1.6; }
+.inventory-products-shell .inventory-feedback-error { align-items:flex-start; flex-direction:column; border-color:#fecaca; color:#991b1b; background:#fff7f6; }
+.inventory-products-shell .inventory-feedback-error p { margin:0; overflow-wrap:anywhere; }
+.inventory-products-shell .inventory-feedback-error .button-primary { margin:0; }
+.inventory-products-shell .inventory-spinner { width:19px; height:19px; flex:0 0 auto; border:2px solid #dbeafe; border-top-color:#2563eb; border-radius:50%; animation:inventory-spin .8s linear infinite; }
+.inventory-products-shell .inventory-table-wrap { overflow-x:auto; border:1px solid #e2e8f0; border-radius:12px; }
+.inventory-products-shell .inventory-table { width:100%; min-width:920px; border-collapse:collapse; text-align:left; }
+.inventory-products-shell .inventory-table th,.inventory-products-shell .inventory-table td { padding:15px 13px; border-bottom:1px solid #edf1f6; vertical-align:middle; }
+.inventory-products-shell .inventory-table thead th { color:#64748b; background:#f8fafc; font-size:10px; font-weight:700; letter-spacing:.055em; text-transform:uppercase; white-space:nowrap; }
+.inventory-products-shell .inventory-table tbody tr:last-child th,.inventory-products-shell .inventory-table tbody tr:last-child td { border-bottom:0; }
+.inventory-products-shell .inventory-table tbody tr:hover { background:#fbfdff; }
+.inventory-products-shell .inventory-product-name { min-width:180px; color:#1e293b; font-size:13px; font-weight:700; }
+.inventory-products-shell .inventory-table code { color:#475569; font-size:12px; }
+.inventory-products-shell .inventory-stock-number { display:inline-block; min-width:24px; margin-right:8px; color:#17243b; font-size:14px; font-weight:750; font-variant-numeric:tabular-nums; }
+.inventory-products-shell .inventory-stock-status { display:inline-flex; align-items:center; padding:5px 8px; border-radius:999px; font-size:10px; font-weight:700; white-space:nowrap; }
+.inventory-products-shell .inventory-stock-out { color:#b42318; background:#fee4e2; }
+.inventory-products-shell .inventory-stock-low { color:#92400e; background:#fef3c7; }
+.inventory-products-shell .inventory-stock-available { color:#047857; background:#d1fae5; }
+.inventory-products-shell .inventory-row-actions { display:flex; gap:6px; white-space:nowrap; }
+.inventory-products-shell .inventory-action-link { display:inline-flex; align-items:center; justify-content:center; min-height:34px; padding:7px 9px; border:1px solid #bfdbfe; border-radius:8px; color:#1d4ed8; background:#eff6ff; font-size:11px; font-weight:700; transition:background-color 160ms ease,border-color 160ms ease; }
+.inventory-products-shell .inventory-action-link:hover { border-color:#93c5fd; background:#dbeafe; }
+.inventory-products-shell .inventory-action-outbound { border-color:#cbd5e1; color:#475569; background:#f8fafc; }
+.inventory-products-shell .inventory-action-outbound:hover { border-color:#94a3b8; background:#f1f5f9; }
+.inventory-products-shell .inventory-action-link:focus-visible { outline:3px solid rgb(37 99 235 / 28%); outline-offset:2px; }
+@keyframes inventory-spin { to { transform:rotate(360deg); } }
+@media(max-width:680px) {
+  .inventory-products-shell .inventory-products-panel { padding:17px; }
+  .inventory-products-shell .inventory-products-heading { align-items:flex-start; }
+  .inventory-products-shell .inventory-products-count { align-self:flex-start; }
+}
+@media(prefers-reduced-motion:reduce) { .inventory-products-shell .inventory-spinner { animation:none; } }
