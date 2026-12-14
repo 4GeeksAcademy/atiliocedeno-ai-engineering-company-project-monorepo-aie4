@@ -1,5 +1,11 @@
 # Progress
 
+## Backoffice milestone — inventory catalog and movements
+
+- Remediated API configuration, malformed catalog and error responses, inventory session feedback, and horizontal overflow in the products table. The portal uses its same-origin proxy by default and accepts an inventory-specific browser URL when configured.
+- Added bilingual inbound and outbound forms to the existing protected Backoffice. Outbound loads current stock per supply and refreshes it on a stock conflict, preserving the entered quantity and showing the API error beside it.
+- Verified the full inventory cycle against isolated FastAPI, PostgreSQL and TinyDB in Playwright. A delivery of 100 followed by a withdrawal of 30 left 70, and an attempted withdrawal of 80 was blocked before POST. A second account changed another supply from 100 to 60 and the backend rejected a stale withdrawal with HTTP 400.
+
 ## Backend milestone — medical supply inventory (2026-12-11)
 
 - Implemented the six authenticated inventory endpoints, SQLModel tables, Pydantic contracts, PostgreSQL aggregation and locking, and the reproducible inventory seed. The HealthCore briefing defines `MedicalSupply`, `SupplyDelivery`, and `SupplyConsumption` and tracks clinics at the movement level.

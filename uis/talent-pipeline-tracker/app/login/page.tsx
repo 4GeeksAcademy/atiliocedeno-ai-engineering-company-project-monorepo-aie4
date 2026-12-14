@@ -13,6 +13,12 @@ function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const returnTo = params.get("next");
+  const reason = params.get("reason");
+  const notice = reason === "inventory-session"
+    ? (en ? "Your session ended. Sign in again to return to inventory." : "Tu sesión terminó. Inicia sesión para volver al inventario.")
+    : reason === "inventory-unavailable"
+      ? (en ? "HealthCore is temporarily unavailable. Try again when the service is restored." : "HealthCore no está disponible temporalmente. Inténtalo de nuevo cuando se restablezca el servicio.")
+      : "";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -77,6 +83,7 @@ function LoginForm() {
               <label className="grid gap-2 text-sm font-semibold text-slate-700" htmlFor="password">{en ? "Password" : "Contraseña"}
                 <input id="password" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder={en ? "Your password" : "Tu contraseña"} className="min-h-12 rounded-xl border border-slate-200 bg-slate-50 px-4 text-base font-normal outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10" />
               </label>
+              {notice && !error && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{notice}</p>}
               {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
               <button disabled={busy} className="mt-1 min-h-12 rounded-xl bg-[#2563EB] px-5 font-bold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-700 disabled:cursor-wait disabled:opacity-60">{busy ? (en ? "Signing in…" : "Ingresando…") : (en ? "Sign in" : "Ingresar a mi cuenta")}</button>
             </form>

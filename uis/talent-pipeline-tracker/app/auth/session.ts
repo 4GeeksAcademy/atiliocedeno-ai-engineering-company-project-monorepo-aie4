@@ -8,6 +8,7 @@ export type ApiRequestOptions = {
   body?: unknown;
   token?: string;
   signal?: AbortSignal;
+  baseUrl?: string;
 };
 
 export function getAccessToken(): string | null {
@@ -27,41 +28,56 @@ export function saveAccessToken(token: string): void {
 }
 
 export class ApiError extends Error {
-  constructor(public status: number, public code: string, message: string) { super(message); this.name = "ApiError"; }
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+    public fields: Readonly<Record<string, string>> = {},
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
 }
 export function isUnauthorized(error: unknown): boolean { return error instanceof ApiError && error.status === 401; }
 export function hasStatus(error: unknown, status: number): boolean { return error instanceof ApiError && error.status === status; }
 function language(): "en" | "es" { return typeof document !== "undefined" && document.documentElement.lang === "en" ? "en" : "es"; }
-function responseErrorDetail(data: unknown): string | undefined {
-  if (!data || typeof data !== "object") return undefined;
+function readableError(value: unknown): string | undefined {
+  if (typeof value === "string") return value.trim() || undefined;
+  if (Array.isArray(value)) {
+    return value.map(readableError).filter(Boolean).join(" ") || undefined;
+  }
+  if (!value || typeof value !== "object") return undefined;
 
-  const body = data as { detail?: unknown; message?: unknown };
-  const detail = body.detail ?? body.message;
-  if (typeof detail === "string" && detail.trim()) return detail.trim();
-  if (Array.isArray(detail)) {
-    const messages = detail.flatMap((item: unknown) => {
-      if (!item || typeof item !== "object") return [];
-      const entry = item as { message?: unknown; msg?: unknown };
-      const message = entry.message ?? entry.msg;
-      return typeof message === "string" && message.trim() ? [message.trim()] : [];
-    });
-    if (messages.length) return messages.join(" ");
+  const record = value as { message?: unknown; msg?: unknown };
+  return [record.message, record.msg]
+    .find((message): message is string => typeof message === "string" && !!message.trim())?.trim();
+}
+
+function errorFields(data: unknown): Record<string, string> {
+  const detail = (data as { detail?: unknown } | null)?.detail;
+  const fields: Record<string, string> = Object.create(null);
+  if (!Array.isArray(detail)) return fields;
+  for (const item of detail) {
+    const loc = item?.loc;
+    const message = readableError(item);
+    if (Array.isArray(loc) && loc[0] === "body" && typeof loc[1] === "string" && message) {
+      fields[loc[1]] ??= message;
+    }
   }
-  if (detail && typeof detail === "object") {
-    const nestedMessage = (detail as { message?: unknown; msg?: unknown }).message
-      ?? (detail as { msg?: unknown }).msg;
-    if (typeof nestedMessage === "string" && nestedMessage.trim()) return nestedMessage.trim();
-  }
-  return undefined;
+  return fields;
 }
 function errorMessage(status: number, path: string, data: unknown): { code: string; message: string } {
   const en = language() === "en";
-  const detail = (data as {detail?: unknown})?.detail;
-  if (Array.isArray(detail) && detail.some(item => item?.loc?.includes("phone"))) return {code:"phone",message:en ? "Enter a valid US or UK phone number." : "Introduce un teléfono válido de EE. UU. o Reino Unido."};
+  const body = data as { detail?: unknown; message?: unknown } | null;
+  const detail = body?.detail;
+  if (Array.isArray(detail) && detail.some(item => Array.isArray(item?.loc) && item.loc.includes("phone"))) return {code:"phone",message:en ? "Enter a valid US or UK phone number." : "Introduce un teléfono válido de EE. UU. o Reino Unido."};
 
   // Prefer the API's explicit, user-actionable message; retain localized fallbacks
   // for non-JSON responses or bodies without a recognized message field.
-  const apiMessage = responseErrorDetail(data);
+  const apiMessage = readableError(detail) ?? readableError(body?.message);
+  if (status === 401 && path === "/auth/login" && apiMessage === "Incorrect email or password") {
+    return { code: "unauthorized", message: en ? "Incorrect email or password." : "Correo electrónico o contraseña incorrectos." };
+  }
   if (apiMessage) {
     const code = status === 401 ? "unauthorized"
       : status === 403 ? "forbidden"
@@ -82,7 +98,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   const token = options.token === "" ? undefined : options.token ?? getAccessToken() ?? undefined;
   let response: Response;
   try {
-    response = await fetch(`${API_URL}${path}`, {
+    response = await fetch(`${options.baseUrl ?? API_URL}${path}`, {
       method, headers: { ...(body !== undefined ? { "Content-Type": "application/json" } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}), signal,
     });
@@ -91,7 +107,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     throw new ApiError(0, "network", language() === "en" ? "Unable to connect. Check your connection and try again." : "No se pudo conectar. Revisa tu conexión e inténtalo de nuevo.");
   }
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) { const safe = errorMessage(response.status, path, data); throw new ApiError(response.status, safe.code, safe.message); }
+  if (!response.ok) { const safe = errorMessage(response.status, path, data); throw new ApiError(response.status, safe.code, safe.message, errorFields(data)); }
   return data as T;
 }
 

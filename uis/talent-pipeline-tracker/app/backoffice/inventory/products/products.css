@@ -8,7 +8,7 @@
 .inventory-products-shell .inventory-feedback-error p { margin:0; overflow-wrap:anywhere; }
 .inventory-products-shell .inventory-feedback-error .button-primary { margin:0; }
 .inventory-products-shell .inventory-spinner { width:19px; height:19px; flex:0 0 auto; border:2px solid #dbeafe; border-top-color:#2563eb; border-radius:50%; animation:inventory-spin .8s linear infinite; }
-.inventory-products-shell .inventory-table-wrap { overflow-x:auto; border:1px solid #e2e8f0; border-radius:12px; }
+.inventory-products-shell .inventory-table-wrap { position:relative; overflow-x:auto; border:1px solid #e2e8f0; border-radius:12px; }
 .inventory-products-shell .inventory-table { width:100%; min-width:920px; border-collapse:collapse; text-align:left; }
 .inventory-products-shell .inventory-table th,.inventory-products-shell .inventory-table td { padding:15px 13px; border-bottom:1px solid #edf1f6; vertical-align:middle; }
 .inventory-products-shell .inventory-table thead th { color:#64748b; background:#f8fafc; font-size:10px; font-weight:700; letter-spacing:.055em; text-transform:uppercase; white-space:nowrap; }

@@ -4,8 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "../../../components/language-context";
-import { clearAccessToken, getAccessToken, isUnauthorized } from "../../../auth/session";
-import { listInventoryProducts, type InventoryCategory, type InventoryProduct, type InventoryUnit } from "../../../../lib/inventory";
+import { inventoryLoginDestination, inventoryUnitLabels, listInventoryProducts, type InventoryCategory, type InventoryProduct } from "../../../../lib/inventory";
 import { getStockStatus } from "../../../../lib/inventory-stock";
 import "../../backoffice.css";
 import "./products.css";
@@ -20,13 +19,6 @@ const CATEGORY_LABELS: Record<InventoryCategory, { en: string; es: string }> = {
   consumables: { en: "Consumables", es: "Consumibles" },
 };
 
-const UNIT_LABELS: Record<InventoryUnit, { en: string; es: string }> = {
-  box: { en: "Box", es: "Caja" },
-  unit: { en: "Unit", es: "Unidad" },
-  pack: { en: "Pack", es: "Paquete" },
-  vial: { en: "Vial", es: "Vial" },
-};
-
 export default function ProductsDirectory() {
   const { language } = useLanguage();
   const isEn = language === "en";
@@ -37,24 +29,18 @@ export default function ProductsDirectory() {
   const [reloadKey, setReloadKey] = useState(0);
 
   const loadProducts = useCallback(async (signal: AbortSignal) => {
-    if (!getAccessToken()) {
-      clearAccessToken();
-      router.replace("/login?next=%2Fbackoffice%2Finventory%2Fproducts");
-      return;
-    }
-
     setState("loading");
     setError("");
     try {
       const result = await listInventoryProducts(signal);
-      if (!Array.isArray(result)) throw new Error(isEn ? "The inventory response is invalid." : "La respuesta del inventario no es válida.");
+      if (signal.aborted) return;
       setProducts(result);
       setState("ready");
     } catch (cause) {
       if (signal.aborted) return;
-      if (isUnauthorized(cause)) {
-        clearAccessToken();
-        router.replace("/login?next=%2Fbackoffice%2Finventory%2Fproducts");
+      const login = inventoryLoginDestination(cause);
+      if (login) {
+        router.replace(login);
         return;
       }
       setProducts([]);
@@ -98,7 +84,7 @@ export default function ProductsDirectory() {
                   <th scope="row" className="inventory-product-name">{product.name}</th>
                   <td><code>{product.sku}</code></td>
                   <td>{CATEGORY_LABELS[product.category][language]}</td>
-                  <td>{UNIT_LABELS[product.unit][language]}</td>
+                  <td>{inventoryUnitLabels[product.unit][language]}</td>
                   <td>{product.country === "US" ? (isEn ? "United States" : "Estados Unidos") : (isEn ? "United Kingdom" : "Reino Unido")}</td>
                   <td><span className="inventory-stock-number">{product.current_stock}</span><span className={`inventory-stock-status inventory-stock-${stockStatus.className}`}>{stockStatus.label[language]}</span></td>
                   <td><div className="inventory-row-actions"><Link className="inventory-action-link" href={inboundHref}>{isEn ? "Inbound" : "Entrada"}</Link><Link className="inventory-action-link inventory-action-outbound" href={outboundHref}>{isEn ? "Outbound" : "Salida"}</Link></div></td>
