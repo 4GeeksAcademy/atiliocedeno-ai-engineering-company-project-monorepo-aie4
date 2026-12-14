@@ -15,6 +15,7 @@ export default function PrivateNavigation({ isAdmin }: { isAdmin: boolean }) {
     [en ? "/talents/en" : "/talents", en ? "Talent pipeline" : "Nuevos talentos"],
     ["/backoffice/incidents", en ? "Incidents" : "Incidencias"],
     ["/backoffice/suppliers", en ? "Suppliers" : "Proveedores"],
+    ["/backoffice/inventory/products", en ? "Medical supplies" : "Suministros médicos"],
     ["/account/profile", en ? "My profile" : "Mi perfil"],
     ["/account/change-password", en ? "Change password" : "Cambiar contraseña"],
   ];
@@ -24,7 +25,7 @@ export default function PrivateNavigation({ isAdmin }: { isAdmin: boolean }) {
     <BrandLogo href="/dashboard" inverse ariaLabel={en ? "HealthCore dashboard" : "Panel de HealthCore"} />
     <nav aria-label={en ? "Internal navigation" : "Navegación interna"}>
       {links.map(([href, label]) => {
-        const active = pathname === href || (href.startsWith("/talents") && pathname.startsWith("/talents/"));
+        const active = pathname === href || (href.startsWith("/talents") && pathname.startsWith("/talents/")) || (href === "/backoffice/inventory/products" && pathname.startsWith("/backoffice/inventory/"));
         return <Link key={href} href={href} aria-current={active ? "page" : undefined}>{label}</Link>;
       })}
     </nav>

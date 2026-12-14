@@ -96,24 +96,39 @@ describe("API request behavior", () => {
     expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "POST", headers: { "Content-Type": "application/json" }, body: "{\"email\":\"a@b.test\"}" });
     expect((fetchMock.mock.calls[0][1] as RequestInit).headers).not.toHaveProperty("Authorization");
   });
-  test("maps HTTP errors to safe localized messages and status predicates", async () => {
+  test("uses the API error detail and preserves status predicates", async () => {
     browser("http:", "en");
-    globalThis.fetch = mockFetch().mockResolvedValue({ ok: false, status: 401, json: async () => ({ detail: "secret backend detail" }) }) as unknown as typeof fetch;
+    globalThis.fetch = mockFetch().mockResolvedValue({ ok: false, status: 401, json: async () => ({ detail: "Your session has expired." }) }) as unknown as typeof fetch;
     let caught: unknown;
     try { await apiRequest("/auth/login"); } catch (error) { caught = error; }
     expect(caught).toBeInstanceOf(ApiError);
-    expect(caught).toMatchObject({ status: 401, code: "unauthorized", message: "Incorrect email or password." });
-    expect((caught as Error).message).not.toContain("secret backend detail");
+    expect(caught).toMatchObject({ status: 401, code: "unauthorized", message: "Your session has expired." });
     expect(isUnauthorized(caught)).toBe(true);
     expect(hasStatus(caught, 401)).toBe(true);
     expect(isUnauthorized(new Error("other"))).toBe(false);
   });
-  test("maps validation, forbidden and server errors without exposing backend details", async () => {
+  test("shows backend messages for validation, forbidden and server errors", async () => {
     browser("http:", "es");
     for (const [status, code] of [[422, "request"], [403, "forbidden"], [503, "server"]] as const) {
-      globalThis.fetch = mockFetch().mockResolvedValue({ ok: false, status, json: async () => ({ detail: "private" }) }) as unknown as typeof fetch;
-      await expect(apiRequest("/private")).rejects.toMatchObject({ status, code });
+      globalThis.fetch = mockFetch().mockResolvedValue({ ok: false, status, json: async () => ({ detail: "Acceso denegado por la política del servicio." }) }) as unknown as typeof fetch;
+      await expect(apiRequest("/private")).rejects.toMatchObject({
+        status,
+        code,
+        message: "Acceso denegado por la política del servicio.",
+      });
     }
+  });
+  test("extracts readable messages from validation error arrays", async () => {
+    browser("http:", "es");
+    globalThis.fetch = mockFetch().mockResolvedValue({
+      ok: false,
+      status: 422,
+      json: async () => ({ detail: [{ loc: ["body", "quantity"], msg: "Input should be greater than 0" }] }),
+    }) as unknown as typeof fetch;
+    await expect(apiRequest("/inventory/orders/outbound")).rejects.toMatchObject({
+      status: 422,
+      message: "Input should be greater than 0",
+    });
   });
   test("maps network failures, preserves abort errors, and tolerates invalid success JSON", async () => {
     browser("http:", "en");
