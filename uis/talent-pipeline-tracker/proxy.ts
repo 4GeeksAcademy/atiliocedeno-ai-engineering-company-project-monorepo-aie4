@@ -5,6 +5,7 @@ export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
   requestHeaders.delete("x-healthcore-role");
+  const inventoryPage = pathname.startsWith("/backoffice/inventory/");
   const trackerRequest = pathname.startsWith("/api/tracker/");
   const requiresSession = trackerRequest ||
     pathname === "/dashboard" || pathname === "/domain-lab" ||
@@ -15,6 +16,7 @@ export async function proxy(request: NextRequest) {
   if (requiresSession) {
     const accessToken = request.cookies.get("healthcore_access_token")?.value;
     let isAuthenticated = false;
+    let unavailable = false;
     if (accessToken) {
       try {
         const apiBaseUrl = (process.env.HEALTHCORE_API_URL ?? "http://127.0.0.1:8000").replace(/\/+$/, "");
@@ -23,6 +25,7 @@ export async function proxy(request: NextRequest) {
           headers: { Authorization: `Bearer ${token}` },
           cache: "no-store",
         });
+        unavailable = response.status >= 500;
         if (response.ok) {
           const account = await response.json();
           isAuthenticated = true;
@@ -32,8 +35,7 @@ export async function proxy(request: NextRequest) {
           }
         }
       } catch {
-        // Fail closed: talent information should not be served if the session
-        // cannot be verified against the authentication API.
+        unavailable = true;
       }
     }
 
@@ -41,8 +43,11 @@ export async function proxy(request: NextRequest) {
       if (trackerRequest) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
       const loginUrl = new URL("/login", request.url);
       loginUrl.searchParams.set("next", `${pathname}${request.nextUrl.search}`);
+      if (inventoryPage && accessToken) {
+        loginUrl.searchParams.set("reason", unavailable ? "inventory-unavailable" : "inventory-session");
+      }
       const response = NextResponse.redirect(loginUrl);
-      if (accessToken) response.cookies.delete("healthcore_access_token");
+      if (accessToken && !(inventoryPage && unavailable)) response.cookies.delete("healthcore_access_token");
       return response;
     }
   }
