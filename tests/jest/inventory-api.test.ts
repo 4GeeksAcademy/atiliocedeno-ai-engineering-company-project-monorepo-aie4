@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from "@jest/globals";
 import { apiRequest } from "../../uis/talent-pipeline-tracker/app/auth/session";
-import { createInboundOrder, createOutboundOrder, getInventoryProduct, listInventoryProducts } from "../../uis/talent-pipeline-tracker/lib/inventory";
+import {
+  createInboundOrder, createInventoryProduct, createOutboundOrder, getInventoryProduct,
+  listInventoryProducts, type InventoryProductInput,
+} from "../../uis/talent-pipeline-tracker/lib/inventory";
 
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
 const originalDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
@@ -8,7 +11,6 @@ const originalFetch = globalThis.fetch;
 const originalBase = process.env.NEXT_PUBLIC_INVENTORY_API_URL;
 const fetchMock = jest.fn<typeof fetch>();
 const product = { id: 7, name: "Gloves", sku: "QA-7", category: "ppe", unit: "box", country: "US", current_stock: 0 };
-
 function reply(body: unknown, status = 200) {
   fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(body), { status }));
 }
@@ -73,6 +75,29 @@ describe("inventory API", () => {
       ["/api/healthcore/inventory/orders/outbound", expect.objectContaining({ method: "POST", body: JSON.stringify(outbound) })],
     ]);
   });
+
+  test("creates a catalog supply with the contract fields and no initial stock", async () => {
+    const payload: InventoryProductInput = {
+      name: "Gloves", sku: "QA-7", category: "ppe", unit: "box", country: "US",
+    };
+    reply(product, 201);
+    await expect(createInventoryProduct(payload)).resolves.toEqual(product);
+    expect(fetchMock).toHaveBeenCalledWith("/api/healthcore/inventory/products", expect.objectContaining({
+      method: "POST", body: JSON.stringify(payload),
+      headers: { "Content-Type": "application/json", Authorization: "Bearer fixture-token" },
+    }));
+  });
+
+  test.each([{}, { ...product, sku: "OTHER-SKU" }, { ...product, current_stock: 1 }])(
+    "rejects an invalid supply confirmation %j",
+    async (body) => {
+      const payload: InventoryProductInput = {
+        name: "Gloves", sku: "QA-7", category: "ppe", unit: "box", country: "US",
+      };
+      reply(body, 201);
+      await expect(createInventoryProduct(payload)).rejects.toMatchObject({ code: "invalid_inventory" });
+    },
+  );
 
   test("requires the detail response to belong to the selected supply", async () => {
     reply({ ...product, id: 8 });

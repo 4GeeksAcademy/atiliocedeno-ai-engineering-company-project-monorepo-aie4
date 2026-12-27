@@ -34,3 +34,30 @@
   .inventory-products-shell .inventory-products-count { align-self:flex-start; }
 }
 @media(prefers-reduced-motion:reduce) { .inventory-products-shell .inventory-spinner { animation:none; } }
+
+.inventory-products-shell .inventory-catalog-heading { flex-wrap: wrap; }
+.inventory-products-shell .inventory-catalog-actions,
+.inventory-products-shell .inventory-product-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.inventory-products-shell .inventory-catalog-success {
+  padding: 12px;
+  border-radius: 10px;
+  background: #d1fae5;
+  color: #065f46;
+}
+.inventory-products-shell .inventory-product-dialog {
+  box-sizing: border-box;
+  width: min(100% - 24px, 530px);
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 22px;
+  overflow: auto;
+}
+.inventory-products-shell .inventory-product-dialog::backdrop { background: rgb(23 36 59 / 54%); }
+.inventory-products-shell .inventory-product-help { color: var(--bo-muted); margin: 0 0 18px; }
+.inventory-products-shell .inventory-product-dialog-actions { justify-content: flex-end; }
+.inventory-products-shell .inventory-product-dialog-actions .button-secondary { margin: 0; }

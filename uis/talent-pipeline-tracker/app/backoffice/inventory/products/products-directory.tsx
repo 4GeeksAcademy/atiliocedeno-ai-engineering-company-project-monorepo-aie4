@@ -4,20 +4,16 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "../../../components/language-context";
-import { inventoryLoginDestination, inventoryUnitLabels, listInventoryProducts, type InventoryCategory, type InventoryProduct } from "../../../../lib/inventory";
+import {
+  inventoryCategoryLabels, inventoryCountryLabels, inventoryLoginDestination, inventoryUnitLabels,
+  listInventoryProducts, type InventoryProduct,
+} from "../../../../lib/inventory";
 import { getStockStatus } from "../../../../lib/inventory-stock";
 import "../../backoffice.css";
 import "./products.css";
+import ProductRegistration from "./product-registration";
 
 type DirectoryState = "loading" | "ready" | "error";
-
-const CATEGORY_LABELS: Record<InventoryCategory, { en: string; es: string }> = {
-  ppe: { en: "PPE", es: "Protección personal" },
-  wound_care: { en: "Wound care", es: "Cuidado de heridas" },
-  diagnostics: { en: "Diagnostics", es: "Diagnóstico" },
-  medications: { en: "Medications", es: "Medicamentos" },
-  consumables: { en: "Consumables", es: "Consumibles" },
-};
 
 export default function ProductsDirectory() {
   const { language } = useLanguage();
@@ -27,6 +23,7 @@ export default function ProductsDirectory() {
   const [state, setState] = useState<DirectoryState>("loading");
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [productCreated, setProductCreated] = useState(false);
 
   const loadProducts = useCallback(async (signal: AbortSignal) => {
     setState("loading");
@@ -68,7 +65,21 @@ export default function ProductsDirectory() {
         </section>
 
         <section className="panel inventory-products-panel" aria-labelledby="inventory-directory-title" aria-busy={state === "loading"}>
-          <div className="panel-heading"><div><p className="eyebrow">{isEn ? "Catalog" : "Catálogo"}</p><h2 id="inventory-directory-title">{isEn ? "Registered supplies" : "Suministros registrados"}</h2></div></div>
+          <div className="panel-heading inventory-catalog-heading">
+            <div>
+              <p className="eyebrow">{isEn ? "Catalog" : "Catálogo"}</p>
+              <h2 id="inventory-directory-title">{isEn ? "Registered supplies" : "Suministros registrados"}</h2>
+            </div>
+            <div className="inventory-catalog-actions">
+              <ProductRegistration onCreated={() => {
+                setProductCreated(true);
+                setReloadKey(value => value + 1);
+              }} />
+            </div>
+          </div>
+          {productCreated && <p className="inventory-catalog-success" role="status">
+            {isEn ? "Supply registered successfully." : "Suministro registrado correctamente."}
+          </p>}
           {state === "loading" && <div className="inventory-feedback" role="status" aria-live="polite"><span className="inventory-spinner" aria-hidden="true" />{isEn ? "Loading medical supplies…" : "Cargando suministros médicos…"}</div>}
           {state === "error" && <div className="inventory-feedback inventory-feedback-error" role="alert"><p>{error}</p><button type="button" className="button-primary" onClick={() => setReloadKey((value) => value + 1)}>{isEn ? "Retry" : "Reintentar"}</button></div>}
           {state === "ready" && products.length === 0 && <p className="inventory-feedback" role="status">{isEn ? "No medical supplies are registered." : "No hay suministros médicos registrados."}</p>}
@@ -83,9 +94,9 @@ export default function ProductsDirectory() {
                 return <tr key={product.id}>
                   <th scope="row" className="inventory-product-name">{product.name}</th>
                   <td><code>{product.sku}</code></td>
-                  <td>{CATEGORY_LABELS[product.category][language]}</td>
+                  <td>{inventoryCategoryLabels[product.category][language]}</td>
                   <td>{inventoryUnitLabels[product.unit][language]}</td>
-                  <td>{product.country === "US" ? (isEn ? "United States" : "Estados Unidos") : (isEn ? "United Kingdom" : "Reino Unido")}</td>
+                  <td>{inventoryCountryLabels[product.country][language]}</td>
                   <td><span className="inventory-stock-number">{product.current_stock}</span><span className={`inventory-stock-status inventory-stock-${stockStatus.className}`}>{stockStatus.label[language]}</span></td>
                   <td><div className="inventory-row-actions"><Link className="inventory-action-link" href={inboundHref}>{isEn ? "Inbound" : "Entrada"}</Link><Link className="inventory-action-link inventory-action-outbound" href={outboundHref}>{isEn ? "Outbound" : "Salida"}</Link></div></td>
                 </tr>;

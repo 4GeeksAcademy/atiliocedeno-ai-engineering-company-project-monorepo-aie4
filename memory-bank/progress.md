@@ -6,6 +6,8 @@
 - Added bilingual inbound and outbound forms to the existing protected Backoffice. Outbound loads current stock per supply and refreshes it on a stock conflict, preserving the entered quantity and showing the API error beside it.
 - Verified the full inventory cycle against isolated FastAPI, PostgreSQL and TinyDB in Playwright. A delivery of 100 followed by a withdrawal of 30 left 70, and an attempted withdrawal of 80 was blocked before POST. A second account changed another supply from 100 to 60 and the backend rejected a stale withdrawal with HTTP 400.
 
+- Added medical supply registration to the protected inventory catalog, including its empty state. Successful registration creates a supply with zero stock and refreshes the list. Required fields and duplicate SKUs keep the draft available for correction, and the client validates the creation response before confirming the save. All 60 Jest tests passed, along with the portal typecheck and production build. Playwright verified the protected registration flow, duplicate handling, and persistence with zero stock using temporary PostgreSQL and TinyDB.
+
 ## Backend milestone — medical supply inventory (2026-12-11)
 
 - Implemented the six authenticated inventory endpoints, SQLModel tables, Pydantic contracts, PostgreSQL aggregation and locking, and the reproducible inventory seed. The HealthCore briefing defines `MedicalSupply`, `SupplyDelivery`, and `SupplyConsumption` and tracks clinics at the movement level.

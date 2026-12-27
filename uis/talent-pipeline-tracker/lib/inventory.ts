@@ -23,14 +23,27 @@ function inventoryRequest<T>(
   return apiRequest<T>(path, { ...options, token, baseUrl: configuredBase || undefined });
 }
 
-const CATEGORIES = ["ppe", "wound_care", "diagnostics", "medications", "consumables"] as const;
-const UNITS = ["box", "unit", "pack", "vial"] as const;
-const COUNTRIES = ["US", "UK"] as const;
+export const inventoryCategories = ["ppe", "wound_care", "diagnostics", "medications", "consumables"] as const;
+export const inventoryUnits = ["box", "unit", "pack", "vial"] as const;
+export const inventoryCountries = ["US", "UK"] as const;
 
-export type InventoryCategory = typeof CATEGORIES[number];
-export type InventoryUnit = typeof UNITS[number];
-export type InventoryCountry = typeof COUNTRIES[number];
+export type InventoryCategory = typeof inventoryCategories[number];
+export type InventoryUnit = typeof inventoryUnits[number];
+export type InventoryCountry = typeof inventoryCountries[number];
 export type InventoryConsumptionType = "clinical_use" | "expiry_waste";
+
+export const inventoryCategoryLabels = {
+  ppe: { en: "PPE", es: "Protección personal" },
+  wound_care: { en: "Wound care", es: "Cuidado de heridas" },
+  diagnostics: { en: "Diagnostics", es: "Diagnóstico" },
+  medications: { en: "Medications", es: "Medicamentos" },
+  consumables: { en: "Consumables", es: "Consumibles" },
+} satisfies Record<InventoryCategory, { en: string; es: string }>;
+
+export const inventoryCountryLabels = {
+  US: { en: "United States", es: "Estados Unidos" },
+  UK: { en: "United Kingdom", es: "Reino Unido" },
+} satisfies Record<InventoryCountry, { en: string; es: string }>;
 
 export const inventoryUnitLabels = {
   box: { en: "Box", es: "Caja", plural: { en: "boxes", es: "cajas" } },
@@ -47,10 +60,8 @@ export type InventoryProductInput = {
   country: InventoryCountry;
 };
 
-export type InventoryProduct = InventoryProductInput & {
-  id: number;
-  current_stock: number;
-};
+type InventorySupplySummary = InventoryProductInput & { id: number };
+export type InventoryProduct = InventorySupplySummary & { current_stock: number };
 
 export type InventoryMovementInput = {
   supply_id: number;
@@ -102,18 +113,26 @@ function includesValue<T extends string>(values: readonly T[], value: unknown): 
   return values.some(option => option === value);
 }
 
-function isInventoryProduct(value: unknown): value is InventoryProduct {
-  if (typeof value !== "object" || value === null) return false;
-  const product = value as Partial<InventoryProduct>;
-  return typeof product.id === "number" && Number.isSafeInteger(product.id) && product.id > 0
-    && nonEmpty(product.name) && nonEmpty(product.sku)
-    && includesValue(CATEGORIES, product.category) && includesValue(UNITS, product.unit)
-    && includesValue(COUNTRIES, product.country)
-    && typeof product.current_stock === "number" && Number.isSafeInteger(product.current_stock)
-    && product.current_stock >= 0;
+function isPositiveInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 }
 
-function invalidCatalog(): ApiError {
+function isSupplySummary(value: unknown): value is InventorySupplySummary {
+  if (typeof value !== "object" || value === null) return false;
+  const product = value as Partial<InventorySupplySummary>;
+  return isPositiveInteger(product.id)
+    && nonEmpty(product.name) && nonEmpty(product.sku)
+    && includesValue(inventoryCategories, product.category) && includesValue(inventoryUnits, product.unit)
+    && includesValue(inventoryCountries, product.country);
+}
+
+function isInventoryProduct(value: unknown): value is InventoryProduct {
+  if (!isSupplySummary(value) || !("current_stock" in value)) return false;
+  const stock = value.current_stock;
+  return typeof stock === "number" && Number.isSafeInteger(stock) && stock >= 0;
+}
+
+function invalidInventoryResponse(): ApiError {
   const en = typeof document !== "undefined" && document.documentElement.lang === "en";
   return new ApiError(502, "invalid_inventory", en
     ? "The inventory response is invalid." : "La respuesta del inventario no es válida.");
@@ -123,27 +142,31 @@ function invalidCatalog(): ApiError {
 export async function listInventoryProducts(signal?: AbortSignal): Promise<InventoryProduct[]> {
   const products = await inventoryRequest<unknown>("/inventory/products", { signal });
   if (!Array.isArray(products) || !products.every(isInventoryProduct)
-    || new Set(products.map(product => product.id)).size !== products.length) throw invalidCatalog();
+    || new Set(products.map(product => product.id)).size !== products.length) throw invalidInventoryResponse();
   return products;
 }
 
 /** Returns one product and its current stock. */
 export async function getInventoryProduct(id: number, signal?: AbortSignal): Promise<InventoryProduct> {
   const product = await inventoryRequest<unknown>(`/inventory/products/${id}`, { signal });
-  if (!isInventoryProduct(product) || product.id !== id) throw invalidCatalog();
+  if (!isInventoryProduct(product) || product.id !== id) throw invalidInventoryResponse();
   return product;
 }
 
 /** Creates a product with no initial stock. */
-export function createInventoryProduct(
+export async function createInventoryProduct(
   product: InventoryProductInput,
   signal?: AbortSignal,
 ): Promise<InventoryProduct> {
-  return inventoryRequest<InventoryProduct>("/inventory/products", {
+  const created = await inventoryRequest<unknown>("/inventory/products", {
     method: "POST",
     body: product,
     signal,
   });
+  if (!isInventoryProduct(created) || created.sku !== product.sku.trim() || created.current_stock !== 0) {
+    throw invalidInventoryResponse();
+  }
+  return created;
 }
 
 /** Registers an inbound delivery and increases stock. */

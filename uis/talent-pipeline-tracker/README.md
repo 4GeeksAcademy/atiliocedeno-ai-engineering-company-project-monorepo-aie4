@@ -38,13 +38,15 @@ El listado y el formulario de registro de incidencias comparten `/backoffice/inc
 ### Medical inventory / Inventario médico
 
 Open `/backoffice/inventory/products` with an authenticated staff session. The catalog
-reads stock from FastAPI. Its Inbound and Outbound actions open the order forms with
+reads stock from FastAPI. **Add supply** is available on an empty catalog and creates
+a record with zero stock. Its Inbound and Outbound actions open the order forms with
 the selected supply. Inbound deliveries can use a vendor name suggested by the
 supplier directory. The outbound form loads current stock for the selected supply
 and refreshes it if FastAPI rejects a withdrawal because stock has changed.
 
 Abre `/backoffice/inventory/products` con una sesión del personal. El catálogo
-consulta las existencias en FastAPI. Los enlaces Entrada y Salida abren el formulario
+consulta las existencias en FastAPI. **Agregar suministro** está disponible cuando
+el catálogo está vacío y crea un registro con stock cero. Los enlaces Entrada y Salida abren el formulario
 con el suministro preseleccionado. En las entradas puedes usar un nombre sugerido por
 el directorio de proveedores. El formulario de salida consulta el stock del suministro
 y lo vuelve a consultar si FastAPI rechaza un consumo porque el stock cambió.
